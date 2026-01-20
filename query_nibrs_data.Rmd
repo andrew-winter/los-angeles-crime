@@ -1,0 +1,75 @@
+---
+title: "query_nibrs_data"
+author: "Andrew Winter"
+date: "2026-01-20"
+output: html_document
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+
+```{r packages}
+library(dplyr)
+library(ggplot2)
+library(purrr)
+library(stringr)
+library(reticulate)
+```
+
+```{python modules}
+import os
+import requests
+import pandas as pd
+from functions import create_endpoint
+from functions import request_endpoint
+from functions import frame_response
+from functions import iterate_responses
+```
+
+```{python constants}
+app_token = os.environ.get("LA_NIBRS_CRIME_DATA_TOKEN")
+data_2010_2019 = "https://data.lacity.org/resource/63jg-8b9z"
+data_2020_present = "https://data.lacity.org/resource/2nrs-mtv8"
+headers = {"X-Auth-Token": app_token}
+```
+
+```{python queries}
+#df_crime_2010_2019 = iterate_responses(data_2010_2019, limit=10000, loops=100, order="dr_no")
+df_crime_2020_2025 = iterate_responses(data_2020_present, limit=50000, loops=50, order="dr_no")
+```
+
+```{r tibbles}
+# Convert data from Python to R
+#df_2010_2019 <- py$df_crime_2010_2019 |> 
+#  reticulate::py_to_r() |> 
+#  dplyr::as_tibble()
+df_2020_2025 <- py$df_crime_2020_2025 |> 
+  reticulate::py_to_r() |> 
+  dplyr::as_tibble()
+```
+
+
+```{r}
+df_2020_2025
+```
+
+## R Markdown
+
+This is an R Markdown document. Markdown is a simple formatting syntax for authoring HTML, PDF, and MS Word documents. For more details on using R Markdown see <http://rmarkdown.rstudio.com>.
+
+When you click the **Knit** button a document will be generated that includes both content as well as the output of any embedded R code chunks within the document. You can embed an R code chunk like this:
+
+```{r cars}
+summary(cars)
+```
+
+## Including Plots
+
+You can also embed plots, for example:
+
+```{r pressure, echo=FALSE}
+plot(pressure)
+```
+
+Note that the `echo = FALSE` parameter was added to the code chunk to prevent printing of the R code that generated the plot.
