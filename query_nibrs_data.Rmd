@@ -12,6 +12,7 @@ knitr::opts_chunk$set(echo = TRUE)
 ```{r packages}
 library(dplyr)
 library(ggplot2)
+library(lubridate)
 library(purrr)
 library(stringr)
 library(reticulate)
@@ -29,29 +30,72 @@ from functions import iterate_responses
 
 ```{python constants}
 app_token = os.environ.get("LA_NIBRS_CRIME_DATA_TOKEN")
-data_2010_2019 = "https://data.lacity.org/resource/63jg-8b9z"
-data_2020_present = "https://data.lacity.org/resource/2nrs-mtv8"
+nibrs_data_2010_2019 = "https://data.lacity.org/resource/63jg-8b9z"
+nibrs_data_2020_2024 = "https://data.lacity.org/resource/2nrs-mtv8"
 headers = {"X-Auth-Token": app_token}
 ```
 
 ```{python queries}
-#df_crime_2010_2019 = iterate_responses(data_2010_2019, limit=10000, loops=100, order="dr_no")
-df_crime_2020_2025 = iterate_responses(data_2020_present, limit=50000, loops=50, order="dr_no")
+df_crime_2010_2019 = iterate_responses(nibrs_data_2010_2019, limit=10000, loops=225, order="dr_no")
+df_crime_2020_2024 = iterate_responses(nibrs_data_2020_2024, limit=10000, loops=125, order="dr_no")
 ```
 
 ```{r tibbles}
 # Convert data from Python to R
-#df_2010_2019 <- py$df_crime_2010_2019 |> 
-#  reticulate::py_to_r() |> 
-#  dplyr::as_tibble()
-df_2020_2025 <- py$df_crime_2020_2025 |> 
+df_crime_2010_2019 <- py$df_crime_2010_2019 |> 
+  reticulate::py_to_r() |> 
+  dplyr::as_tibble()
+df_crime_2020_2024 <- py$df_crime_2020_2024 |> 
+  reticulate::py_to_r() |> 
+  dplyr::as_tibble()
+```
+
+```{python service calls}
+lapd_calls_2024_present = "https://data.lacity.org/resource/xjgu-z4ju"
+df_calls_2024_present = iterate_responses(lapd_calls_2024_present, limit=10000, loops=400, order="incident_number")
+```
+
+```{r calls tibble}
+df_calls_2024_present <- py$df_calls_2024_present |> 
+  reticulate::py_to_r() |> 
+  dplyr::as_tibble()
+```
+
+```{r convert dates/times and save}
+#df_crime_2010_2019
+#df_crime_2020_2024
+df_calls_2024_present |> 
+  dplyr::mutate(dispatch_date = stringr::str_remove(dispatch_date, "T00:00:00.000")) |> 
+  readr::write_csv("data/lapd_service_calls_2024_2026.csv")
+```
+
+
+```{python offenses}
+nibrs_offenses_2024_2025 = "https://data.lacity.org/resource/y8y3-fqfu"
+nibrs_offenses_2026 = "https://data.lacity.org/resource/k7nn-b2ep
+"
+df_offenses_2024_2025 = iterate_responses(nibrs_offenses_2024_2025, limit=10000, loops=28, order="uniqueNIBRno")
+df_offenses_2026 = iterate_responses(nibrs_offenses_2026, limit=10000, loops=7, order="uniqueNIBRno")
+```
+
+```{r offenses tibbles}
+# Convert data from Python to R
+df_offenses_2024_2025 <- py$df_offenses_2024_2025 |> 
+  reticulate::py_to_r() |> 
+  dplyr::as_tibble()
+df_offenses_2026 <- py$df_offenses_2026 |> 
   reticulate::py_to_r() |> 
   dplyr::as_tibble()
 ```
 
 
 ```{r}
-df_2020_2025
+dplyr::slice_min(df_crime_2020_2024, order_by = dr_no, n = 5) |> 
+  dplyr::select(dr_no, date_occ, time_occ) |> 
+  dplyr::mutate(
+    date = lubridate::as_date(stringr::str_remove(date_occ, pattern = "T00:00:00.000"))
+  )
+  #dplyr::mutate(date = stringr::str_remove(date_occ, "T00:00:00.000"))
 ```
 
 ## R Markdown
